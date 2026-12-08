@@ -31,6 +31,7 @@ export const Project = sequelize.define(
       allowNull: false,
       defaultValue: "UNPAID",
     },
+
     compensationDetails: {
       type: DataTypes.STRING(255),
       allowNull: true,
