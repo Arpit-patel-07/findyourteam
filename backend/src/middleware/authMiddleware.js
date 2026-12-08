@@ -19,6 +19,7 @@ export async function authenticate(req, res, next) {
       attributes: { exclude: ["passwordHash"] },
     });
 
+
     if (!user) {
       const err = new Error("User account no longer exists");
       err.statusCode = 401;
@@ -28,6 +29,7 @@ export async function authenticate(req, res, next) {
     req.user = user;
     next();
   } catch (err) {
+    
     if (err.name === "JsonWebTokenError" || err.name === "TokenExpiredError") {
       err.message = "Invalid or expired token";
       err.statusCode = 401;
