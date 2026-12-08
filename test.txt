@@ -1,0 +1,72 @@
+import Redis from "ioredis";
+import { env } from "./env.js";
+
+export const redis = new Redis(env.redisUrl, {
+  maxRetriesPerRequest: 3,
+  retryStrategy(times) {
+    // Reconnect with gentle backoff up to 2 seconds
+    return Math.min(times * 200, 2000);
+  },
+});
+
+redis.on("connect", () => {
+  console.log("Redis connected");
+});
+
+redis.on("error", (err) => {
+  console.error("Redis error:", err.message);
+});
+
+// Cache-aside helper: return cached JSON if present, otherwise fetch & store with TTL
+
+export async function getOrSetCache(key, ttlSeconds, fetcherFn) {
+ 
+  try {
+    const cached = await redis.get(key);
+    if (cached) {
+      return JSON.parse(cached);
+    }
+  } catch (err) {
+    console.warn("Redis GET failed, falling back to DB:", err.message);
+  }
+
+  const freshData = await fetcherFn();
+
+  try {
+    await redis.set(key, JSON.stringify(freshData), "EX", ttlSeconds);
+  } catch (err) {
+    console.warn("Redis SET failed:", err.message);
+  }
+
+  return freshData;
+}
+
+
+import { getOrSetCache, redis } from "../config/redis.js";
+import { Project, ProjectRole } from "../models/index.js";
+
+export async function listProjects(filters = {}) {
+  const cacheKey = `projects:list:${JSON.stringify(filters)}`;
+
+  return getOrSetCache(cacheKey, 45, async () => {
+    const where = { status: "OPEN" };
+    if (filters.stage) where.stage = filters.stage;
+    if (filters.compensationType) {
+      where.compensationType = filters.compensationType;
+    }
+
+    return Project.findAll({
+      where,
+      include: [{ model: ProjectRole, as: "roles" }],
+      order: [["createdAt", "DESC"]],
+    });
+  });
+}
+
+// Call this whenever a project is created, updated, or closed
+export async function invalidateProjectFeedCache() {
+  const keys = await redis.keys("projects:list:*");
+  if (keys.length > 0) {
+    await redis.del(keys);
+  }
+}
