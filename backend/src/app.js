@@ -7,6 +7,8 @@ import { notFoundHandler, errorHandler } from "./middleware/errorMiddleware.js";
 
 const app = express();
 
+registerTeamChatHandlers(io, socket);
+
 app.use(helmet());
 app.use(cors());
 app.use(morgan("dev"));

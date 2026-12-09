@@ -1,10 +1,16 @@
-import Redis from "ioredis";
-import { env } from "./env.js";
+import { createClient } from "redis";
 
-export const redis = new Redis(env.redisUrl, {
-  maxRetriesPerRequest: 3,
+const redisUrl = process.env.REDIS_URL || "redis://localhost:6379";
+
+export const redisClient = createClient({ url: redisUrl });
+
+redisClient.on("error", (err) => {
+  console.warn("Redis client warning:", err.message);
 });
 
-redis.on("error", (err) =>{
-    console.error("Redis connection error:", err.messsage);
-})
+export async function connectRedis() {
+  if (!redisClient.isOpen) {
+    await redisClient.connect();
+    console.log("Redis connected");
+  }
+}

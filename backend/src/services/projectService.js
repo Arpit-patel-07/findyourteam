@@ -105,6 +105,14 @@ export async function createProject(ownerId, body) {
 
 // 2. Get all projects with filters (?tech, ?compensation, ?minStipend, ?persona, ?stage)
 export async function getAllProjects(query) {
+
+    const cacheKey = buildProjectFeedCacheKey(query);
+    const cachedProjects = await getCachedProjectFeed(cacheKey);
+    
+    if (cachedProjects) {
+        return cachedProjects;
+    }
+
   const where = {};
 
   if (query.compensation) {
@@ -193,7 +201,7 @@ export async function getAllProjects(query) {
 
 // 3. Get single project by ID with owner, roles, and remaining open slots
 export async function getProjectById(projectId) {
-    
+
   const project = await Project.findByPk(projectId, {
     include: [
       {
